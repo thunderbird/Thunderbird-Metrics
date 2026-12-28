@@ -466,7 +466,7 @@ def main():
 	output_markdown_table(rows, (PERIODS[PERIOD], "Created", "Boards", "Labels", "Idea Statuses"), True)
 
 	print(
-		"\nWhere a value is shown as `A + B`, `A` is the count from the idea itself and `B` is from each level of nested duplicate ideas.\n"
+		"\nWhere a value is shown as `A + B` below, `A` is the count from the idea itself and `B` is from each level of nested duplicate ideas.\n"
 	)
 
 	print("### Top Ideas/Discussions by Total Kudos\n")

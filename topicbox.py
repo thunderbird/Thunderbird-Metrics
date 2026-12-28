@@ -269,6 +269,7 @@ def main():
 						"filter": {"inMailbox": mb_id, "after": output_isoformat(start), "before": output_isoformat(end)},
 						"collapseThreads": True,
 						"limit": 0,
+						"calculateTotal": True,
 					},
 					f"g{i:02d}m{j:02d}",
 				])

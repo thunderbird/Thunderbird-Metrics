@@ -389,7 +389,7 @@ def main():
 		myzip.writestr("Discourse_topics.csv", csvfile.getvalue())
 
 	print(
-		f'\n### Total Topics Created by {PERIODS[PERIOD]}\n\n"(The lifecycle goes "Topic" ⟶ "Replied" ⟶ "Solved". Replied means the topic has at least one reply. Solved means it has an accepted answer.)\n'
+		f'\n### Total Topics Created by {PERIODS[PERIOD]}\n\n(The lifecycle goes "Topic" ⟶ "Replied" ⟶ "Solved". Replied means the topic has at least one reply. Solved means it has an accepted answer.)\n'
 	)
 	output_stacked_bar_graph(
 		adir,

@@ -63,7 +63,7 @@ HG_API_URL = "https://hg.mozilla.org/"
 
 PRODUCTS = ((("Thunderbird", "MailNews Core", "Calendar", "Chat Core"), None), (("Webtools",), "ISPDB Database Entries"))
 
-REPOSITORY_PHID = "PHID-REPO-wsfeum6yaue6jsbo7mgm"
+REPOSITORY_PHIDS = ("PHID-REPO-wsfeum6yaue6jsbo7mgm", "PHID-REPO-bdouyljlwjrqzefpxrro")  # comm-central, thunderbird-desktop-main
 REPOSITORY = "comm-central"
 
 STATUSES = ("UNCONFIRMED", "NEW", "ASSIGNED", "REOPENED", "RESOLVED", "VERIFIED", "CLOSED")
@@ -484,7 +484,7 @@ def main():
 		revisions = phabricator_api(
 			"differential.revision.search",
 			{
-				"constraints[repositoryPHIDs][0]": REPOSITORY_PHID,
+				**{f"constraints[repositoryPHIDs][{i}]": phid for i, phid in enumerate(REPOSITORY_PHIDS)},
 				"attachments[reviewers]": 1,
 				"attachments[subscribers]": 1,
 				"order": "oldest",
@@ -869,7 +869,7 @@ Also see: https://codetribute.mozilla.org/projects/thunderbird
 	output_markdown_table(rows, ("Bugs", "BMO User", "Name"))
 
 	print(
-		"\nWhere a value is shown as `A + B`, `A` is the count from the bug itself and `B` is from each level of nested duplicate bugs.\n"
+		"\nWhere a value is shown as `A + B` below, `A` is the count from the bug itself and `B` is from each level of nested duplicate bugs.\n"
 	)
 
 	print("\n### Top Open Bugs by Total Reactions\n")
@@ -884,7 +884,7 @@ Also see: https://codetribute.mozilla.org/projects/thunderbird
 		comments = by_level(item, items, "comments")
 		rows.append((
 			f"{i:n}",
-			f"""{sum(item["comments"][0]["reactions"].values()) if item["comments"] else 0:n}{"".join(f" + {sum(acomment[0]['reactions'].values() for acomment in comment):n}" for comment in comments if any(acomment[0]["reactions"] for acomment in comment))}""",
+			f"""{sum(item["comments"][0]["reactions"].values()) if item["comments"] else 0:n}{"".join(f" + {sum(reaction for acomment in comment for reaction in acomment[0]['reactions'].values()):n}" for comment in comments if any(acomment[0]["reactions"] for acomment in comment))}""",
 			f"{item['votes']:n}",
 			# f"{item['id']}",
 			item["type"],

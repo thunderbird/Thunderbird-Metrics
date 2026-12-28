@@ -164,7 +164,7 @@ def get_questions(product, start_date):
 		try:
 			r = session.get(
 				f"{SUMO_API_URL}question/",
-				params={"product": product, "created__gt": f"{start_date:%Y-%m-%d}", "ordering": "+created", "page": page},
+				params={"product": product, "created__gt": f"{start_date:%Y-%m-%d}", "ordering": "created", "page": page},
 				timeout=30,
 			)
 			r.raise_for_status()
@@ -194,7 +194,7 @@ def main():
 		print(f"Usage: {sys.argv[0]}", file=sys.stderr)
 		sys.exit(1)
 
-	logging.basicConfig(level=logging.DEBUG, format="%(filename)s: [%(asctime)s]  %(levelname)s: %(message)s")
+	logging.basicConfig(level=logging.INFO, format="%(filename)s: [%(asctime)s]  %(levelname)s: %(message)s")
 
 	now = datetime.now(timezone.utc)
 	if PERIOD == 1:
@@ -389,7 +389,9 @@ def main():
 	)
 
 	solution_counts = Counter(
-		(item["solved_by"]["username"], item["solved_by"]["display_name"]) for item in items if item["is_solved"]
+		(item["solved_by"]["username"], item["solved_by"]["display_name"])
+		for item in items
+		if item["is_solved"] and item["solved_by"]
 	)
 
 	print(f"\n### Top Question Solvers ({output_period(end_date)})\n")
@@ -403,7 +405,9 @@ def main():
 	)
 
 	solution_counts = Counter(
-		(item["solved_by"]["username"], item["solved_by"]["display_name"]) for item in questions if item["is_solved"]
+		(item["solved_by"]["username"], item["solved_by"]["display_name"])
+		for item in questions
+		if item["is_solved"] and item["solved_by"]
 	)
 
 	print(f"\n### Top Question Solvers (since {output_period(start_date)})\n")

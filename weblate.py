@@ -249,7 +249,7 @@ def main():
 		print("\n".join(f"* {name!r} ({code})" for (name, code) in complete))
 
 		labels = []
-		translations = {key: [] for key in ("Approved", "Read-only", "Unapproved", "Untranslated")}
+		translations = {key: [] for key in ("Approved", "Read-only", "Unapproved")}
 
 		with zipfile.ZipFile(os.path.join(adir, "attachments.zip"), "a", compression=zipfile.ZIP_DEFLATED) as myzip, io.StringIO(
 			newline=""
@@ -266,7 +266,6 @@ def main():
 				translations["Approved"].append(item["approved"])
 				translations["Read-only"].append(item["readonly"])
 				translations["Unapproved"].append(item["translated"] - item["readonly"] - item["approved"])
-				translations["Untranslated"].append(item["total"] - item["translated"])
 
 			myzip.writestr(f"Weblate_{slug}.csv", csvfile.getvalue())
 

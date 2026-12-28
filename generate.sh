@@ -41,12 +41,14 @@ if [[ $PERIOD -eq 1 ]]; then
 elif [[ $PERIOD -eq 2 ]]; then
 	printf -v date2 '%(%B %Y)T' "$date"
 elif [[ $PERIOD -eq 3 ]]; then
-	printf -v date2 'Quarter %s, %(%Y)T' $((($(printf '%(%m)T' "$date") - 1) / 3 + 1)) "$date"
+	printf -v date2 'Quarter %s, %(%Y)T' $(((10#$(printf '%(%m)T' "$date") - 1) / 3 + 1)) "$date"
 elif [[ $PERIOD -eq 4 ]]; then
 	printf -v date2 '%(%Y)T' "$date"
 fi
 
 mkdir -p "$date1"/{bugzilla,github,mozilla_connect,addons,support,localization}
+
+rm -fv "$date1"/{bugzilla,github,mozilla_connect,addons,support,localization}/attachments.zip
 
 # {
 # 	echo -e '---\n'
@@ -74,7 +76,7 @@ Welcome to the Thunderbird Community Metrics, which are designed to complement M
 5. Support (Mozilla Support/SUMO, Mozilla Discourse and Topicbox)
 6. Localization (Pontoon and Weblate)
 
-This is e-mail 1 of 6 of the Thunderbird Community Metrics. It includes inline graphs, so viewing the HTML version is recommended. Tables are included as a fallback and hidden by default when viewing the HTML version. Note that the SVG graphs may not display correctly in other e-mail clients (e.g. Topicbox website, Gmail). PNG versions of the graphs are also attached, as well as the raw CSV data.
+This is e-mail 1 of 6 of the Thunderbird Community Metrics. It includes inline graphs, so viewing the HTML version is recommended. Tables are included as a fallback and hidden by default when viewing the HTML version. Note that the SVG graphs may not display correctly in other e-mail clients (e.g. Topicbox website, Gmail). PNG versions of the graphs are also attached, as well as the raw CSV data in a ZIP archive.
 
 ---
 
@@ -102,7 +104,7 @@ Subject: Thunderbird Community Metrics $date2: GitHub
 
 Hello Thunderbird Community,
 
-This is e-mail 2 of 6 of the Thunderbird Community Metrics. Please see the first email for more details. It includes inline graphs, so viewing the HTML version is recommended. Tables are included as a fallback and hidden by default when viewing the HTML version. Note that the SVG graphs may not display correctly in other e-mail clients (e.g. Topicbox website, Gmail). PNG versions of the graphs are also attached, as well as the raw CSV data.
+This is e-mail 2 of 6 of the Thunderbird Community Metrics. Please see the first email for more details. It includes inline graphs, so viewing the HTML version is recommended. Tables are included as a fallback and hidden by default when viewing the HTML version. Note that the SVG graphs may not display correctly in other e-mail clients (e.g. Topicbox website, Gmail). PNG versions of the graphs are also attached, as well as the raw CSV data in a ZIP archive.
 
 ---
 
@@ -124,7 +126,7 @@ Subject: Thunderbird Community Metrics $date2: Stats, Mozilla Connect and Pro Id
 
 Hello Thunderbird Community,
 
-This is e-mail 3 of 6 of the Thunderbird Community Metrics. Please see the first email for more details. It includes inline graphs, so viewing the HTML version is recommended. Tables are included as a fallback and hidden by default when viewing the HTML version. Note that the SVG graphs may not display correctly in other e-mail clients (e.g. Topicbox website, Gmail). PNG versions of the graphs are also attached, as well as the raw CSV data.
+This is e-mail 3 of 6 of the Thunderbird Community Metrics. Please see the first email for more details. It includes inline graphs, so viewing the HTML version is recommended. Tables are included as a fallback and hidden by default when viewing the HTML version. Note that the SVG graphs may not display correctly in other e-mail clients (e.g. Topicbox website, Gmail). PNG versions of the graphs are also attached, as well as the raw CSV data in a ZIP archive.
 
 ---
 
@@ -150,7 +152,7 @@ Subject: Thunderbird Community Metrics $date2: Add-ons (extensions and themes)
 
 Hello Thunderbird Community,
 
-This is e-mail 4 of 6 of the Thunderbird Community Metrics. Please see the first email for more details. It includes inline graphs, so viewing the HTML version is recommended. Tables are included as a fallback and hidden by default when viewing the HTML version. Note that the SVG graphs may not display correctly in other e-mail clients (e.g. Topicbox website, Gmail). PNG versions of the graphs are also attached, as well as the raw CSV data.
+This is e-mail 4 of 6 of the Thunderbird Community Metrics. Please see the first email for more details. It includes inline graphs, so viewing the HTML version is recommended. Tables are included as a fallback and hidden by default when viewing the HTML version. Note that the SVG graphs may not display correctly in other e-mail clients (e.g. Topicbox website, Gmail). PNG versions of the graphs are also attached, as well as the raw CSV data in a ZIP archive.
 
 ---
 
@@ -172,7 +174,7 @@ Subject: Thunderbird Community Metrics $date2: Support (Mozilla Support Forum, M
 
 Hello Thunderbird Community,
 
-This is e-mail 5 of 6 of the Thunderbird Community Metrics. Please see the first email for more details. It includes inline graphs, so viewing the HTML version is recommended. Tables are included as a fallback and hidden by default when viewing the HTML version. Note that the SVG graphs may not display correctly in other e-mail clients (e.g. Topicbox website, Gmail). PNG versions of the graphs are also attached, as well as the raw CSV data.
+This is e-mail 5 of 6 of the Thunderbird Community Metrics. Please see the first email for more details. It includes inline graphs, so viewing the HTML version is recommended. Tables are included as a fallback and hidden by default when viewing the HTML version. Note that the SVG graphs may not display correctly in other e-mail clients (e.g. Topicbox website, Gmail). PNG versions of the graphs are also attached, as well as the raw CSV data in a ZIP archive.
 
 ---
 
@@ -181,7 +183,7 @@ This is e-mail 5 of 6 of the Thunderbird Community Metrics. Please see the first
 $(time python3 -OO sumo.py || {
 	echo -e "## 🆘 Mozilla Support Forum/SUMO (support.mozilla.org)\n"
 
-	echo -e "(Unfortunately, due to its [API being broken](https://github.com/thunderbird/thunderbird-support-reports/issues/7), we had to temporarily disable SUMO from the Metrics.)\n"
+	echo -e "(Unfortunately, due to its [API being broken](https://github.com/thunderbird/thunderbird-support-reports/issues/7) (see [Bug 2111523](https://bugzilla.mozilla.org/show_bug.cgi?id=2111523)), we had to temporarily disable SUMO from the Metrics.)\n"
 })
 
 
@@ -204,7 +206,7 @@ Subject: Thunderbird Community Metrics $date2: Localization (Pontoon and Weblate
 
 Hello Thunderbird Community,
 
-This is e-mail 6 of 6 of the Thunderbird Community Metrics. Please see the first email for more details. It includes inline graphs, so viewing the HTML version is recommended. Tables are included as a fallback and hidden by default when viewing the HTML version. Note that the SVG graphs may not display correctly in other e-mail clients (e.g. Topicbox website, Gmail). PNG versions of the graphs are also attached, as well as the raw CSV data.
+This is e-mail 6 of 6 of the Thunderbird Community Metrics. Please see the first email for more details. It includes inline graphs, so viewing the HTML version is recommended. Tables are included as a fallback and hidden by default when viewing the HTML version. Note that the SVG graphs may not display correctly in other e-mail clients (e.g. Topicbox website, Gmail). PNG versions of the graphs are also attached, as well as the raw CSV data in a ZIP archive.
 
 ---
 

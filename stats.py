@@ -160,6 +160,7 @@ OPERATING_SYSTEMS = {
 	"Darwin": "macOS",
 	"Linux": "Linux",
 	# Firefox: https://github.com/mozilla/ensemble-transposer/issues/208
+	"Darwin-27.x": "macOS Golden Gate",
 	"Darwin-25.x": "macOS Tahoe",
 	"Darwin-24.x": "macOS Sequoia",
 	"Darwin-23.x": "macOS Sonoma",
@@ -249,7 +250,7 @@ def main():
 		None,
 	)
 	print(
-		f"Firefox Monthly Active Users (MAU): {ff_users_item:n} as of: {ff_date}\nFirefox MAU / Thunderbird AMI: {ff_users_item / tb_users_item['ami']:.2f}×"
+		f"Firefox Monthly Active Users (MAU): {ff_users_item:n} as of: {ff_date}\n\nFirefox MAU / Thunderbird AMI: {ff_users_item / tb_users_item['ami']:.2f}×"
 	)
 
 	print(f"\nAlso see: {THUNDERBIRD_STATS_URL}#ami\n\nDescription from Firefox:\n> {ff_users['description'][0]}")

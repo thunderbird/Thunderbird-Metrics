@@ -24,7 +24,7 @@ from collections import Counter, namedtuple
 from datetime import datetime, timedelta, timezone
 from itertools import starmap
 from json.decoder import JSONDecodeError
-from urllib.parse import urlparse
+from urllib.parse import urlsplit
 
 import matplotlib.pyplot as plt
 import requests
@@ -168,7 +168,7 @@ def fromisoformat(date_string):
 
 
 def remove_locale_url(astr):
-	url = urlparse(astr)
+	url = urlsplit(astr)
 	return url._replace(path=url.path[6:]).geturl() if url.path.startswith("/en-US") else astr
 
 
@@ -510,7 +510,7 @@ def main():
 		)
 
 		print(
-			f"\nTotal compatible with at least one listed Thunderbird version: {len(items):n} / {addons_count:n} ({len(items) / addons_count:.2%})"
+			f"\nTotal compatible with at least one recent Thunderbird version: {len(items):n} / {addons_count:n} ({len(items) / addons_count:.2%})"
 		)
 
 		category_counts = Counter(
@@ -732,7 +732,7 @@ def main():
 
 		output_markdown_table(rows, ("#", "Reviews", "Rating", "", "Name", "Authors", "Compatibility", "URL"))
 
-		print(f"\n#### Top {name}s by Rating (Bayesian average, greater than 10 reviews)\n")
+		print(f"\n#### Top {name}s by Rating (Bayesian average, at least 10 reviews)\n")
 
 		rows = []
 		for i, item in enumerate(

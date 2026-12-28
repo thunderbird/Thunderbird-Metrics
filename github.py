@@ -24,7 +24,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from itertools import starmap
 from json.decoder import JSONDecodeError
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlsplit
 
 import matplotlib.pyplot as plt
 import requests
@@ -258,7 +258,7 @@ def get_repositories(org):
 		if "next" not in r.links:
 			break
 
-		params = parse_qs(urlparse(r.links["next"]["url"]).query, strict_parsing=True)
+		params = parse_qs(urlsplit(r.links["next"]["url"]).query, strict_parsing=True)
 		after = params["after"][0] if "after" in params else None
 
 		page += 1
@@ -305,7 +305,7 @@ def get_all_issues(org, repo, _start_date=None):
 		if "next" not in r.links:
 			break
 
-		params = parse_qs(urlparse(r.links["next"]["url"]).query, strict_parsing=True)
+		params = parse_qs(urlsplit(r.links["next"]["url"]).query, strict_parsing=True)
 		after = params["after"][0] if "after" in params else None
 
 		page += 1
@@ -328,7 +328,7 @@ def get_all_discussions(org, repo, _start_date=None):
 		if "next" not in r.links:
 			break
 
-		params = parse_qs(urlparse(r.links["next"]["url"]).query, strict_parsing=True)
+		params = parse_qs(urlsplit(r.links["next"]["url"]).query, strict_parsing=True)
 		after = params["after"][0] if "after" in params else None
 
 		page += 1
@@ -620,8 +620,8 @@ def main():
 			issues_open.append(issue)
 			issues_open_deltas.append(date - created_date)
 
-	issue_counts = Counter(urlparse(issue["repository_url"]).path.split("/")[-2] for issue in issues_open)
-	pr_counts = Counter(urlparse(issue["repository_url"]).path.split("/")[-2] for issue in pr_open)
+	issue_counts = Counter(urlsplit(issue["repository_url"]).path.split("/")[-2] for issue in issues_open)
+	pr_counts = Counter(urlsplit(issue["repository_url"]).path.split("/")[-2] for issue in pr_open)
 
 	output_markdown_table(
 		[
@@ -632,7 +632,7 @@ def main():
 		("Open Issues", "Open Pull Requests", "Organization", "Repository"),
 	)
 
-	issue_counts = Counter("/".join(urlparse(issue["repository_url"]).path.split("/")[-2:]) for issue in issues_open)
+	issue_counts = Counter("/".join(urlsplit(issue["repository_url"]).path.split("/")[-2:]) for issue in issues_open)
 	issues_count = len(issues_open)
 	triaged_issues = sum(
 		1
@@ -683,7 +683,7 @@ def main():
 		("State", "Count"),
 	)
 
-	pr_counts = Counter("/".join(urlparse(issue["repository_url"]).path.split("/")[-2:]) for issue in pr_open)
+	pr_counts = Counter("/".join(urlsplit(issue["repository_url"]).path.split("/")[-2:]) for issue in pr_open)
 	prs_count = len(pr_open)
 	triaged_prs = sum(1 for issue in pr_open if issue["type"] or issue["labels"] or issue["assignee"])
 
@@ -1029,7 +1029,7 @@ def main():
 		):
 			if not item["reactions"]["total_count"]:
 				break
-			url = urlparse(item["repository_url"])
+			url = urlsplit(item["repository_url"])
 			writer.writerow((
 				item["reactions"]["total_count"],
 				item["reactions"]["+1"],
@@ -1065,7 +1065,7 @@ def main():
 
 	rows = []
 	for i, item in enumerate(sorted(issues_open, key=operator.itemgetter("comments"), reverse=True), 1):
-		url = urlparse(item["repository_url"])
+		url = urlsplit(item["repository_url"])
 		rows.append((
 			f"{i:n}",
 			f"{item['comments']:n}",
