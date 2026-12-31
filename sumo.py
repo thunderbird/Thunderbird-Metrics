@@ -18,6 +18,7 @@ import platform
 import re
 import sys
 import time
+import zipfile
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from itertools import starmap
@@ -163,7 +164,7 @@ def get_questions(product, start_date):
 		try:
 			r = session.get(
 				f"{SUMO_API_URL}question/",
-				params={"product": product, "created__gt": f"{start_date:%Y-%m-%d}", "ordering": "+created", "page": page},
+				params={"product": product, "created__gt": f"{start_date:%Y-%m-%d}", "ordering": "created", "page": page},
 				timeout=30,
 			)
 			r.raise_for_status()
@@ -193,7 +194,7 @@ def main():
 		print(f"Usage: {sys.argv[0]}", file=sys.stderr)
 		sys.exit(1)
 
-	logging.basicConfig(level=logging.DEBUG, format="%(filename)s: [%(asctime)s]  %(levelname)s: %(message)s")
+	logging.basicConfig(level=logging.INFO, format="%(filename)s: [%(asctime)s]  %(levelname)s: %(message)s")
 
 	now = datetime.now(timezone.utc)
 	if PERIOD == 1:
@@ -311,7 +312,10 @@ def main():
 	created_status = {key: [] for key in ("Question", "Answered", "Solved")}
 	created_product = {key: [] for key in PRODUCTS}
 
-	with open(os.path.join(adir, "SUMO_questions.csv"), "w", newline="", encoding="utf-8") as csvfile:
+	with (
+		zipfile.ZipFile(os.path.join(adir, "attachments.zip"), "a", compression=zipfile.ZIP_DEFLATED) as myzip,
+		io.StringIO(newline="") as csvfile,
+	):
 		writer = csv.DictWriter(csvfile, ("Date", "Questions", "Answered", "Solved", *PRODUCTS))
 
 		writer.writeheader()
@@ -346,6 +350,8 @@ def main():
 
 			for key in PRODUCTS:
 				created_product[key].append(product_counts[key])
+
+		myzip.writestr("SUMO_questions.csv", csvfile.getvalue())
 
 	print(f'### Total Questions Created by {PERIODS[PERIOD]}\n\n(The lifecycle goes "Question" ⟶ "Answered" ⟶ "Solved".)\n')
 	output_stacked_bar_graph(
@@ -383,7 +389,9 @@ def main():
 	)
 
 	solution_counts = Counter(
-		(item["solved_by"]["username"], item["solved_by"]["display_name"]) for item in items if item["is_solved"]
+		(item["solved_by"]["username"], item["solved_by"]["display_name"])
+		for item in items
+		if item["is_solved"] and item["solved_by"]
 	)
 
 	print(f"\n### Top Question Solvers ({output_period(end_date)})\n")
@@ -397,7 +405,9 @@ def main():
 	)
 
 	solution_counts = Counter(
-		(item["solved_by"]["username"], item["solved_by"]["display_name"]) for item in questions if item["is_solved"]
+		(item["solved_by"]["username"], item["solved_by"]["display_name"])
+		for item in questions
+		if item["is_solved"] and item["solved_by"]
 	)
 
 	print(f"\n### Top Question Solvers (since {output_period(start_date)})\n")

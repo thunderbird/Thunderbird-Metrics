@@ -19,11 +19,12 @@ import statistics
 import sys
 import textwrap
 import time
+import zipfile
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from itertools import starmap
 from json.decoder import JSONDecodeError
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlsplit
 
 import matplotlib.pyplot as plt
 import requests
@@ -257,7 +258,7 @@ def get_repositories(org):
 		if "next" not in r.links:
 			break
 
-		params = parse_qs(urlparse(r.links["next"]["url"]).query, strict_parsing=True)
+		params = parse_qs(urlsplit(r.links["next"]["url"]).query, strict_parsing=True)
 		after = params["after"][0] if "after" in params else None
 
 		page += 1
@@ -304,7 +305,7 @@ def get_all_issues(org, repo, _start_date=None):
 		if "next" not in r.links:
 			break
 
-		params = parse_qs(urlparse(r.links["next"]["url"]).query, strict_parsing=True)
+		params = parse_qs(urlsplit(r.links["next"]["url"]).query, strict_parsing=True)
 		after = params["after"][0] if "after" in params else None
 
 		page += 1
@@ -327,7 +328,7 @@ def get_all_discussions(org, repo, _start_date=None):
 		if "next" not in r.links:
 			break
 
-		params = parse_qs(urlparse(r.links["next"]["url"]).query, strict_parsing=True)
+		params = parse_qs(urlsplit(r.links["next"]["url"]).query, strict_parsing=True)
 		after = params["after"][0] if "after" in params else None
 
 		page += 1
@@ -619,8 +620,8 @@ def main():
 			issues_open.append(issue)
 			issues_open_deltas.append(date - created_date)
 
-	issue_counts = Counter(urlparse(issue["repository_url"]).path.split("/")[-2] for issue in issues_open)
-	pr_counts = Counter(urlparse(issue["repository_url"]).path.split("/")[-2] for issue in pr_open)
+	issue_counts = Counter(urlsplit(issue["repository_url"]).path.split("/")[-2] for issue in issues_open)
+	pr_counts = Counter(urlsplit(issue["repository_url"]).path.split("/")[-2] for issue in pr_open)
 
 	output_markdown_table(
 		[
@@ -628,10 +629,10 @@ def main():
 			for item in (((org, None) for org in ORGANIZATIONS), REPOSITORIES)
 			for organization, repository in item
 		],
-		("Issues", "Pull Requests", "Organization", "Repository"),
+		("Open Issues", "Open Pull Requests", "Organization", "Repository"),
 	)
 
-	issue_counts = Counter("/".join(urlparse(issue["repository_url"]).path.split("/")[-2:]) for issue in issues_open)
+	issue_counts = Counter("/".join(urlsplit(issue["repository_url"]).path.split("/")[-2:]) for issue in issues_open)
 	issues_count = len(issues_open)
 	triaged_issues = sum(
 		1
@@ -639,7 +640,7 @@ def main():
 		if issue["type"] or (issue["labels"] and not any(label["name"] == "unconfirmed" for label in issue["labels"]))
 	)  # issue['assignee']
 
-	print(f"\n### Total Open Issues: {issues_count:n} / {sum(1 for issue in issues if 'pull_request' not in issue):n}\n")
+	print(f"\n### Total Open Issues: {issues_count:n} of {sum(1 for issue in issues if 'pull_request' not in issue):n}\n")
 
 	rows = [(f"{count:n}", key) for key, count in issue_counts.most_common(10)]
 	rows.append(("…", f"({len(issue_counts):n} repositories total)"))
@@ -647,8 +648,8 @@ def main():
 
 	print(f"\nSee all open Issues: {GITHUB_BASE_URL}search?q=org%3Athunderbird+state%3Aopen+type%3Aissue")
 
-	print(f"\n**Triaged Open Issues**: {triaged_issues:n} / {issues_count:n} ({triaged_issues / issues_count:.4%})\n")
-	print("Triaged meaning it has a type or at least one label and not the 'unconfirmed' label.\n")
+	print(f"\n**Triaged Open Issues**: {triaged_issues:n} / {issues_count:n} ({triaged_issues / issues_count:.2%})\n")
+	print("Triaged means it has a type, or at least one label and no 'unconfirmed' label.\n")
 
 	mean = sum(issues_open_deltas, timedelta()) / len(issues_open_deltas)
 
@@ -669,7 +670,7 @@ def main():
 
 		print("#### Open Issue Types:\n\n(Most issues do not yet have a type set.)\n")
 		output_markdown_table(
-			[(key, f"{count:n} / {issues_count:n} ({count / issues_count:.4%})") for key, count in type_counts.most_common()],
+			[(key, f"{count:n} / {issues_count:n} ({count / issues_count:.2%})") for key, count in type_counts.most_common()],
 			("Type", "Count"),
 		)
 
@@ -678,15 +679,15 @@ def main():
 
 	print("\n#### Closed Issue States:\n")
 	output_markdown_table(
-		[(key, f"{count:n} / {reasons_count:n} ({count / reasons_count:.4%})") for key, count in reason_counts.most_common()],
+		[(key, f"{count:n} / {reasons_count:n} ({count / reasons_count:.2%})") for key, count in reason_counts.most_common()],
 		("State", "Count"),
 	)
 
-	pr_counts = Counter("/".join(urlparse(issue["repository_url"]).path.split("/")[-2:]) for issue in pr_open)
+	pr_counts = Counter("/".join(urlsplit(issue["repository_url"]).path.split("/")[-2:]) for issue in pr_open)
 	prs_count = len(pr_open)
 	triaged_prs = sum(1 for issue in pr_open if issue["type"] or issue["labels"] or issue["assignee"])
 
-	print(f"\n### Total Open Pull Requests: {prs_count:n} / {sum(1 for issue in issues if 'pull_request' in issue):n}\n")
+	print(f"\n### Total Open Pull Requests: {prs_count:n} of {sum(1 for issue in issues if 'pull_request' in issue):n}\n")
 
 	rows = [(f"{count:n}", key) for key, count in pr_counts.most_common(5)]
 	rows.append(("…", f"({len(pr_counts):n} repositories total)"))
@@ -694,8 +695,8 @@ def main():
 
 	print(f"\nSee all open Pull Requests: {GITHUB_BASE_URL}search?q=org%3Athunderbird+state%3Aopen+type%3Apr")
 
-	print(f"\n**Triaged Open Pull Requests**: {triaged_prs:n} / {prs_count:n} ({triaged_prs / prs_count:.4%})\n")
-	print("Triaged meaning it has a type, at least one label or an assignee.\n")
+	print(f"\n**Triaged Open Pull Requests**: {triaged_prs:n} / {prs_count:n} ({triaged_prs / prs_count:.2%})\n")
+	print("Triaged means it has a type, at least one label, or an assignee.\n")
 
 	mean = sum(pr_open_deltas, timedelta()) / len(pr_open_deltas)
 
@@ -708,7 +709,7 @@ def main():
 
 	print("#### Closed Pull Request States:\n")
 	output_markdown_table(
-		[(key, f"{count:n} / {states_count:n} ({count / states_count:.4%})") for key, count in state_counts.most_common()],
+		[(key, f"{count:n} / {states_count:n} ({count / states_count:.2%})") for key, count in state_counts.most_common()],
 		("State", "Count"),
 	)
 
@@ -722,9 +723,9 @@ def main():
 	deltas = {key: [] for key in ("Mean", "Median")}
 	differences = []
 
-	with open(os.path.join(adir, "GitHub_created.csv"), "w", newline="", encoding="utf-8") as csvfile1, open(
-		os.path.join(adir, "GitHub_closed.csv"), "w", newline="", encoding="utf-8"
-	) as csvfile2, open(os.path.join(adir, "GitHub_diff.csv"), "w", newline="", encoding="utf-8") as csvfile3:
+	with zipfile.ZipFile(os.path.join(adir, "attachments.zip"), "a", compression=zipfile.ZIP_DEFLATED) as myzip, io.StringIO(
+		newline=""
+	) as csvfile1, io.StringIO(newline="") as csvfile2, io.StringIO(newline="") as csvfile3:
 		writer1 = csv.DictWriter(csvfile1, ("Date", "Issues Created", *issue_keys, "PRs Created", *pr_keys, "Total Created"))
 		writer2 = csv.DictWriter(
 			csvfile2, ("Date", "Issues Closed", "PRs Closed", "Total Closed", *reason_counts, "Merged", "Unmerged")
@@ -819,6 +820,23 @@ def main():
 
 			differences.append(difference)
 
+		myzip.writestr("GitHub_created.csv", csvfile1.getvalue())
+		myzip.writestr("GitHub_closed.csv", csvfile2.getvalue())
+		myzip.writestr("GitHub_diff.csv", csvfile3.getvalue())
+
+	period_key = get_period(end_date)
+	period_issues_created_count = len(issues_created[period_key])
+	period_issues_closed_count = len(issues_closed[period_key])
+	period_pr_created_count = len(pr_created[period_key])
+	period_pr_closed_count = len(pr_closed[period_key])
+	print(f"\n**{output_period(end_date)} summary:**")
+	print(
+		f"{period_issues_created_count:n} issues created, {period_issues_closed_count:n} closed (difference: {period_issues_created_count - period_issues_closed_count:+n})"
+	)
+	print(
+		f"{period_pr_created_count:n} PRs created, {period_pr_closed_count:n} closed (difference: {period_pr_created_count - period_pr_closed_count:+n})\n"
+	)
+
 	print(f"\n### Total Created Issues and Pull Requests by {PERIODS[PERIOD]}\n")
 	output_stacked_bar_graph(
 		adir,
@@ -830,7 +848,16 @@ def main():
 		"State",
 	)
 	output_markdown_table(
-		rows1, (PERIODS[PERIOD], "Created Issues", "Created Issue State", "Created PRs", "Created PR State", "Total Created"), True
+		rows1,
+		(
+			PERIODS[PERIOD],
+			"Created Issues",
+			"Created Issues Current State",
+			"Created PRs",
+			"Created PRs Current State",
+			"Total Created",
+		),
+		True,
 	)
 
 	print(f"\n### Total Closed Issues and Pull Requests by {PERIODS[PERIOD]}\n")
@@ -946,12 +973,12 @@ def main():
 		language_counts.update({lang: count for lang, count in language.items() if lang not in {"HTML", "Fluent"}})
 	language_count = sum(language_counts.values())
 
-	print("\n### Top Programming Languages by Bytes of Code\n\nExcluding HTML and Fluent\n")
+	print("\n### Top Programming Languages by Bytes of Code\n\nExcluding HTML and Fluent. These are GitHub reported statistics.\n")
 
 	output_markdown_table(
 		[
 			(
-				f"{count / language_count:.4%}",
+				f"{count / language_count:.2%}",
 				f"{output_unit(count)}B",
 				f"{f'{LANGUAGE_EMOJI[key]} ' if key in LANGUAGE_EMOJI else ''}{key}",
 			)
@@ -987,7 +1014,9 @@ def main():
 
 	print("\n### Top Open Issues and Pull Requests by Total Reactions\n")
 
-	with open(os.path.join(adir, "GitHub_open_reactions.csv"), "w", newline="", encoding="utf-8") as csvfile:
+	with zipfile.ZipFile(os.path.join(adir, "attachments.zip"), "a", compression=zipfile.ZIP_DEFLATED) as myzip, io.StringIO(
+		newline=""
+	) as csvfile:
 		writer = csv.writer(csvfile)
 		writer.writerow(("Total Reactions", "+1 Reactions", "Date (UTC)", "Repository", "Type", "Labels", "Title", "Body", "URL"))
 
@@ -1000,7 +1029,7 @@ def main():
 		):
 			if not item["reactions"]["total_count"]:
 				break
-			url = urlparse(item["repository_url"])
+			url = urlsplit(item["repository_url"])
 			writer.writerow((
 				item["reactions"]["total_count"],
 				item["reactions"]["+1"],
@@ -1022,6 +1051,8 @@ def main():
 					item["html_url"],
 				))
 
+		myzip.writestr("GitHub_open_reactions.csv", csvfile.getvalue())
+
 	output_markdown_table(rows, ("#", "Reactions", "Repository", "Type/Labels", "Title", "URL"))
 
 	print(f"\nSee full list: {GITHUB_BASE_URL}search?q=org%3Athunderbird+state%3Aopen+reactions%3A%3E10+sort%3Areactions")
@@ -1034,7 +1065,7 @@ def main():
 
 	rows = []
 	for i, item in enumerate(sorted(issues_open, key=operator.itemgetter("comments"), reverse=True), 1):
-		url = urlparse(item["repository_url"])
+		url = urlsplit(item["repository_url"])
 		rows.append((
 			f"{i:n}",
 			f"{item['comments']:n}",

@@ -20,6 +20,7 @@ import statistics
 import sys
 import textwrap
 import time
+import zipfile
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from itertools import starmap
@@ -62,7 +63,7 @@ HG_API_URL = "https://hg.mozilla.org/"
 
 PRODUCTS = ((("Thunderbird", "MailNews Core", "Calendar", "Chat Core"), None), (("Webtools",), "ISPDB Database Entries"))
 
-REPOSITORY_PHID = "PHID-REPO-wsfeum6yaue6jsbo7mgm"
+REPOSITORY_PHIDS = ("PHID-REPO-wsfeum6yaue6jsbo7mgm", "PHID-REPO-bdouyljlwjrqzefpxrro")  # comm-central, thunderbird-desktop-main
 REPOSITORY = "comm-central"
 
 STATUSES = ("UNCONFIRMED", "NEW", "ASSIGNED", "REOPENED", "RESOLVED", "VERIFIED", "CLOSED")
@@ -483,7 +484,7 @@ def main():
 		revisions = phabricator_api(
 			"differential.revision.search",
 			{
-				"constraints[repositoryPHIDs][0]": REPOSITORY_PHID,
+				**{f"constraints[repositoryPHIDs][{i}]": phid for i, phid in enumerate(REPOSITORY_PHIDS)},
 				"attachments[reviewers]": 1,
 				"attachments[subscribers]": 1,
 				"order": "oldest",
@@ -600,14 +601,16 @@ def main():
 
 	missing = len(bugs) - len(items)
 
-	print(f"### Total Open Bugs: {open_count:n} / {len(items):n}\n")
+	print(f"### Total Open Bugs: {open_count:n} of {len(items):n}\n")
 
 	if missing:
-		print(f"(Missing bugs: {missing:n})\n")
+		print(
+			f"(Bugs missing from these Metrics: {missing:n}, see [Bugzilla API bug]({BUGZILLA_BASE_URL}show_bug.cgi?id=1966346))\n"
+		)
 
 	output_markdown_table(
 		[(f"{counts[product]:n}", product, component or "(all)") for products, component in PRODUCTS for product in products],
-		("Bugs", "Product", "Component"),
+		("Open Bugs", "Product", "Component"),
 	)
 
 	if VERBOSE:
@@ -617,11 +620,11 @@ def main():
 
 		rows = [(f"{count:n}", product, component) for (product, component), count in counts.most_common(30)]
 		rows.append(("…", "…", f"({len(counts):n} components total)"))
-		output_markdown_table(rows, ("Bugs", "Product", "Component"))
+		output_markdown_table(rows, ("Open Bugs", "Product", "Component"))
 
 	triaged = sum(1 for bug in aopen if bug["is_confirmed"] and bug["priority"] != "--")
 
-	print(f"\n**Triaged Open Bugs** (is confirmed and has a priority): {triaged:n} / {open_count:n} ({triaged / open_count:.4%})\n")
+	print(f"\n**Triaged Open Bugs** (is confirmed and has a priority): {triaged:n} / {open_count:n} ({triaged / open_count:.2%})\n")
 
 	mean = sum(open_deltas, timedelta()) / len(open_deltas)
 
@@ -633,7 +636,7 @@ def main():
 
 	print("#### Open Bug Statuses\n")
 	output_markdown_table(
-		[(key, f"{count:n} / {open_count:n} ({count / open_count:.4%})") for key, count in status_counts.most_common()],
+		[(key, f"{count:n} / {open_count:n} ({count / open_count:.2%})") for key, count in status_counts.most_common()],
 		("Status", "Count"),
 	)
 
@@ -641,7 +644,7 @@ def main():
 
 	print("\n#### Open Bug Types\n")
 	output_markdown_table(
-		[(key, f"{count:n} / {open_count:n} ({count / open_count:.4%})") for key, count in type_counts.most_common()],
+		[(key, f"{count:n} / {open_count:n} ({count / open_count:.2%})") for key, count in type_counts.most_common()],
 		("Type", "Count"),
 	)
 
@@ -670,7 +673,7 @@ def main():
 * Regression: {keyword_counts["regression"]:n}
 * Dataloss: {keyword_counts["dataloss"]:n}
 * Crash: {keyword_counts["crash"]:n}
-* Performace: {keyword_counts["perf"]:n}
+* Performance: {keyword_counts["perf"]:n}
 * Parity Outlook: {keyword_counts["parity-Outlook"]:n}
 * Help Wanted: {keyword_counts["helpwanted"]:n}
 * [Good First Bugs]({BUGZILLA_SHORT_URL}product:Thunderbird,%22MailNews%20Core%22,Calendar,%22Chat%20Core%22%20kw:good-first-bug): {keyword_counts["good-first-bug"]:n}
@@ -689,7 +692,7 @@ Also see: https://codetribute.mozilla.org/projects/thunderbird
 
 	print("#### Closed Bug Resolutions\n")
 	output_markdown_table(
-		[(key, f"{count:n} / {closed_count:n} ({count / closed_count:.4%})") for key, count in resolution_counts.most_common()],
+		[(key, f"{count:n} / {closed_count:n} ({count / closed_count:.2%})") for key, count in resolution_counts.most_common()],
 		("Resolution", "Count"),
 	)
 
@@ -697,7 +700,7 @@ Also see: https://codetribute.mozilla.org/projects/thunderbird
 
 	print("\n#### Closed Bug Types\n")
 	output_markdown_table(
-		[(key, f"{count:n} / {closed_count:n} ({count / closed_count:.4%})") for key, count in type_counts.most_common()],
+		[(key, f"{count:n} / {closed_count:n} ({count / closed_count:.2%})") for key, count in type_counts.most_common()],
 		("Type", "Count"),
 	)
 
@@ -707,9 +710,9 @@ Also see: https://codetribute.mozilla.org/projects/thunderbird
 	deltas = {key: [] for key in ("Mean", "Median")}
 	differences = []
 
-	with open(os.path.join(adir, "BMO_bugs_created.csv"), "w", newline="", encoding="utf-8") as csvfile1, open(
-		os.path.join(adir, "BMO_bugs_closed.csv"), "w", newline="", encoding="utf-8"
-	) as csvfile2, open(os.path.join(adir, "BMO_bugs_diff.csv"), "w", newline="", encoding="utf-8") as csvfile3:
+	with zipfile.ZipFile(os.path.join(adir, "attachments.zip"), "a", compression=zipfile.ZIP_DEFLATED) as myzip, io.StringIO(
+		newline=""
+	) as csvfile1, io.StringIO(newline="") as csvfile2, io.StringIO(newline="") as csvfile3:
 		writer1 = csv.DictWriter(csvfile1, ("Date", "Total Created", *STATUSES))
 		writer2 = csv.DictWriter(csvfile2, ("Date", "Total Closed", *RESOLUTIONS))
 		writer3 = csv.writer(csvfile3)
@@ -761,6 +764,17 @@ Also see: https://codetribute.mozilla.org/projects/thunderbird
 			deltas["Median"].append((median.days * 24 * 60 * 60 + median.seconds) / (365 * 24 * 60 * 60))
 
 			differences.append(difference)
+
+		myzip.writestr("BMO_bugs_created.csv", csvfile1.getvalue())
+		myzip.writestr("BMO_bugs_closed.csv", csvfile2.getvalue())
+		myzip.writestr("BMO_bugs_diff.csv", csvfile3.getvalue())
+
+	period_key = get_period(end_date)
+	period_created_count = len(created[period_key])
+	period_closed_count = len(closed[period_key])
+	print(
+		f"\n**{output_period(end_date)} summary:** {period_created_count:n} bugs created, {period_closed_count:n} closed (difference: {period_created_count - period_closed_count:+n}).\n"
+	)
 
 	print(f"\n### Total Created Bugs by {PERIODS[PERIOD]}\n")
 	output_stacked_bar_graph(
@@ -854,6 +868,10 @@ Also see: https://codetribute.mozilla.org/projects/thunderbird
 
 	output_markdown_table(rows, ("Bugs", "BMO User", "Name"))
 
+	print(
+		"\nWhere a value is shown as `A + B` below, `A` is the count from the bug itself and `B` is from each level of nested duplicate bugs.\n"
+	)
+
 	print("\n### Top Open Bugs by Total Reactions\n")
 
 	rows = []
@@ -866,7 +884,7 @@ Also see: https://codetribute.mozilla.org/projects/thunderbird
 		comments = by_level(item, items, "comments")
 		rows.append((
 			f"{i:n}",
-			f"""{sum(item["comments"][0]["reactions"].values()) if item["comments"] else 0:n}{"".join(f" + {sum(acomment[0]['reactions'].values() for acomment in comment):n}" for comment in comments if any(acomment[0]["reactions"] for acomment in comment))}""",
+			f"""{sum(item["comments"][0]["reactions"].values()) if item["comments"] else 0:n}{"".join(f" + {sum(reaction for acomment in comment for reaction in acomment[0]['reactions'].values()):n}" for comment in comments if any(acomment[0]["reactions"] for acomment in comment))}""",
 			f"{item['votes']:n}",
 			# f"{item['id']}",
 			item["type"],
@@ -882,7 +900,9 @@ Also see: https://codetribute.mozilla.org/projects/thunderbird
 
 	print("\n### Top Open Bugs by Total Votes\n")
 
-	with open(os.path.join(adir, "BMO_open_bug_votes.csv"), "w", newline="", encoding="utf-8") as csvfile:
+	with zipfile.ZipFile(os.path.join(adir, "attachments.zip"), "a", compression=zipfile.ZIP_DEFLATED) as myzip, io.StringIO(
+		newline=""
+	) as csvfile:
 		writer = csv.writer(csvfile)
 		writer.writerow((
 			"Votes",
@@ -927,6 +947,8 @@ Also see: https://codetribute.mozilla.org/projects/thunderbird
 					textwrap.shorten(item["summary"], 80, placeholder="…"),
 					f"{BUGZILLA_SHORT_URL}{item['id']}",
 				))
+
+		myzip.writestr("BMO_open_bug_votes.csv", csvfile.getvalue())
 
 	output_markdown_table(rows, ("#", "Votes", "Reactions", "Type", "Product", "Component", "Summary", "URL"))
 

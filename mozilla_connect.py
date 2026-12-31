@@ -17,6 +17,7 @@ import re
 import statistics
 import sys
 import time
+import zipfile
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
@@ -354,6 +355,8 @@ def main():
 		adate = datetime.fromisoformat(item["post_time"]).astimezone(timezone.utc)
 		created.setdefault(get_period(adate), []).append(item)
 
+	for item in aitems:
+		adate = datetime.fromisoformat(item["post_time"]).astimezone(timezone.utc)
 		if "status" in item and not item["status"]["completed"]:
 			deltas.append(date - adate)
 
@@ -368,6 +371,7 @@ def main():
 
 	print("\n#### Labels\n")
 	output_markdown_table([(label, f"{len(ideas[label]):n}") for label in LABELS], ("Label", "Count"))
+	print("\nLabel counts include merged duplicate ideas and are not mutually exclusive.")
 
 	status_counts = Counter((item["status"]["key"], item["status"]["name"]) for item in aitems if "status" in item)
 	idea_count = board_counts["ideas"]
@@ -375,7 +379,7 @@ def main():
 	print("\n#### Idea Statuses\n")
 	output_markdown_table(
 		[
-			(f"{name} ({key})", f"{count:n} / {idea_count:n} ({count / idea_count:.4%})")
+			(f"{name} ({key})", f"{count:n} / {idea_count:n} ({count / idea_count:.2%})")
 			for (key, name), count in status_counts.most_common()
 		],
 		("Idea Status", "Count"),
@@ -383,7 +387,7 @@ def main():
 
 	completed_count = sum(1 for item in aitems if "status" in item and item["status"]["completed"])
 
-	print(f"\nIdeas completed: {completed_count:n} / {idea_count:n} ({completed_count / idea_count:.4%})")
+	print(f"\nIdeas completed: {completed_count:n} / {idea_count:n} ({completed_count / idea_count:.2%})")
 
 	mean = sum(deltas, timedelta()) / len(deltas)
 
@@ -395,15 +399,15 @@ def main():
 	solved_count = sum(1 for item in aitems if item["board"]["id"] == "discussions" and item["conversation"]["solved"])
 
 	print("\n#### Discussions\n")
-	print(f"* Discussions solved: {solved_count:n} / {discussion_count:n} ({solved_count / discussion_count:.4%})")
+	print(f"* Discussions solved: {solved_count:n} / {discussion_count:n} ({solved_count / discussion_count:.2%})")
 
 	alabels = list(reversed(dates))
 	created_status = {key: [] for key in STATUSES}
 	created_label = {key: [] for key in LABELS}
 
-	with open(os.path.join(adir, "Mozilla Connect_labels.csv"), "w", newline="", encoding="utf-8") as csvfile1, open(
-		os.path.join(adir, "Mozilla Connect_statuses.csv"), "w", newline="", encoding="utf-8"
-	) as csvfile2:
+	with zipfile.ZipFile(os.path.join(adir, "attachments.zip"), "a", compression=zipfile.ZIP_DEFLATED) as myzip, io.StringIO(
+		newline=""
+	) as csvfile1, io.StringIO(newline="") as csvfile2:
 		writer1 = csv.DictWriter(csvfile1, ("Date", "Total Created", *LABELS))
 		writer2 = csv.DictWriter(csvfile2, ("Date", "Total Created", *STATUSES))
 
@@ -436,6 +440,9 @@ def main():
 			for key in LABELS:
 				created_label[key].append(label_counts[key])
 
+		myzip.writestr("Mozilla Connect_labels.csv", csvfile1.getvalue())
+		myzip.writestr("Mozilla Connect_statuses.csv", csvfile2.getvalue())
+
 	print(f"\n### Total Ideas/Discussions Created by {PERIODS[PERIOD]}\n")
 	output_stacked_bar_graph(
 		adir,
@@ -458,9 +465,15 @@ def main():
 	)
 	output_markdown_table(rows, (PERIODS[PERIOD], "Created", "Boards", "Labels", "Idea Statuses"), True)
 
-	print("\n### Top Ideas/Discussions by Total Kudos\n")
+	print(
+		"\nWhere a value is shown as `A + B` below, `A` is the count from the idea itself and `B` is from each level of nested duplicate ideas.\n"
+	)
 
-	with open(os.path.join(adir, "Mozilla Connect_kudos.csv"), "w", newline="", encoding="utf-8") as csvfile:
+	print("### Top Ideas/Discussions by Total Kudos\n")
+
+	with zipfile.ZipFile(os.path.join(adir, "attachments.zip"), "a", compression=zipfile.ZIP_DEFLATED) as myzip, io.StringIO(
+		newline=""
+	) as csvfile:
 		writer = csv.writer(csvfile)
 		writer.writerow(("Kudos", "Total Kudos", "Date (UTC)", "Board", "Labels", "Idea Status", "Subject", "Body", "URL"))
 
@@ -497,6 +510,8 @@ def main():
 					item["subject"],
 					item["view_href"],
 				))
+
+		myzip.writestr("Mozilla Connect_kudos.csv", csvfile.getvalue())
 
 	output_markdown_table(rows, ("#", "Kudos", "Board", "Labels", "Idea Status", "Subject", "URL"))
 

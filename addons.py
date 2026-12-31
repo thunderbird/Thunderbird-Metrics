@@ -19,11 +19,12 @@ import re
 import sys
 import textwrap
 import time
+import zipfile
 from collections import Counter, namedtuple
 from datetime import datetime, timedelta, timezone
 from itertools import starmap
 from json.decoder import JSONDecodeError
-from urllib.parse import urlparse
+from urllib.parse import urlsplit
 
 import matplotlib.pyplot as plt
 import requests
@@ -167,7 +168,7 @@ def fromisoformat(date_string):
 
 
 def remove_locale_url(astr):
-	url = urlparse(astr)
+	url = urlsplit(astr)
 	return url._replace(path=url.path[6:]).geturl() if url.path.startswith("/en-US") else astr
 
 
@@ -455,7 +456,9 @@ def main():
 		print(f"#### Total {name}s: {addons_count:n}\n")
 
 		if any(duplicates_count.values()):
-			print(f"({', '.join(f'duplicate {key}s: {value:n}' for key, value in duplicates_count.items() if value)})\n")
+			print(
+				f"(ATN returned {', '.join(f'duplicate {key}s: {value:n}' for key, value in duplicates_count.items() if value)}, so duplicate add-ons may therefore appear in rankings below.)\n"
+			)
 
 		# disabled_count = sum(1 for addon in addons if addon["is_disabled"])
 		experimental_count = sum(1 for addon in addons if addon["is_experimental"])
@@ -466,19 +469,21 @@ def main():
 
 		output_markdown_table(
 			[
-				("⚠️ Marked Experimental", f"{experimental_count:n} / {addons_count:n} ({experimental_count / addons_count:.4%})"),
-				("📜 Open Source", f"{source_public_count:n} / {addons_count:n} ({source_public_count / addons_count:.4%})"),
-				("❤️ Requests donations", f"{contribution_count:n} / {addons_count:n} ({contribution_count / addons_count:.4%})"),
+				("⚠️ Marked Experimental", f"{experimental_count:n} / {addons_count:n} ({experimental_count / addons_count:.2%})"),
+				("📜 Open Source", f"{source_public_count:n} / {addons_count:n} ({source_public_count / addons_count:.2%})"),
+				("❤️ Requests donations", f"{contribution_count:n} / {addons_count:n} ({contribution_count / addons_count:.2%})"),
 				(
 					"💲 Requires payment",
-					f"{requires_payment_count:n} / {addons_count:n} ({requires_payment_count / addons_count:.4%})",
+					f"{requires_payment_count:n} / {addons_count:n} ({requires_payment_count / addons_count:.2%})",
 				),
-				("📈 Has public stats", f"{public_stats_count:n} / {addons_count:n} ({public_stats_count / addons_count:.4%})"),
+				("📈 Has public stats", f"{public_stats_count:n} / {addons_count:n} ({public_stats_count / addons_count:.2%})"),
 			],
 			("Type", "Count"),
 		)
 
-		print(f"\n##### {name}s compatible with recent Thunderbird versions\n")
+		print("\nFlags used below are the same as the table above\n")
+
+		print(f"##### {name}s compatible with recent Thunderbird versions\n")
 
 		rows = []
 		for aversion, version, aname in aversions:
@@ -495,13 +500,18 @@ def main():
 
 			rows.append((
 				f"Thunderbird {aname} ({version})",
-				f"{latest_count:n} / {addons_count:n} ({latest_count / addons_count:.4%})",
-				f"{any_count:n} / {addons_count:n} ({any_count / addons_count:.4%})",
+				f"{latest_count:n} / {addons_count:n} ({latest_count / addons_count:.2%})",
+				f"{any_count:n} / {addons_count:n} ({any_count / addons_count:.2%})",
 			))
 
 		output_markdown_table(rows, ("Thunderbird Version", "Latest Add-on Version Count", "Any Add-on Version Count"))
+		print(
+			"\nLatest means the current ATN version is compatible; Any means at least one version available on ATN is compatible."
+		)
 
-		print(f"\nTotal compatible: {len(items):n} / {addons_count:n} ({len(items) / addons_count:.4%})")
+		print(
+			f"\nTotal compatible with at least one recent Thunderbird version: {len(items):n} / {addons_count:n} ({len(items) / addons_count:.2%})"
+		)
 
 		category_counts = Counter(
 			category for addon in addons if APP in addon["categories"] for category in addon["categories"][APP]
@@ -510,6 +520,7 @@ def main():
 		print(f"\n##### Top {name} Categories\n")
 
 		output_markdown_table([(f"{count:n}", key) for key, count in category_counts.most_common(10)], ("Count", "Category"))
+		print("\nCategory counts are not mutually exclusive.")
 
 		if VERBOSE:
 			tags_counts = Counter(tag for addon in addons for tag in addon["tags"] if tag != "firefox57")
@@ -549,9 +560,9 @@ def main():
 		created_status = {key: [] for key in ("Created",)}
 		updates_status = {key: [] for key in ("Updates",)}
 
-		with open(os.path.join(adir, f"ATN_{atype}s_created.csv"), "w", newline="", encoding="utf-8") as csvfile1, open(
-			os.path.join(adir, f"ATN_{atype}_updates.csv"), "w", newline="", encoding="utf-8"
-		) as csvfile2:
+		with zipfile.ZipFile(os.path.join(adir, "attachments.zip"), "a", compression=zipfile.ZIP_DEFLATED) as myzip, io.StringIO(
+			newline=""
+		) as csvfile1, io.StringIO(newline="") as csvfile2:
 			writer1 = csv.DictWriter(csvfile1, ("Date", "Total Created", *category_counts))
 			writer2 = csv.writer(csvfile2)
 
@@ -583,6 +594,9 @@ def main():
 
 				created_status["Created"].append(created_count)
 				updates_status["Updates"].append(updates_count)
+
+			myzip.writestr(f"ATN_{atype}s_created.csv", csvfile1.getvalue())
+			myzip.writestr(f"ATN_{atype}_updates.csv", csvfile2.getvalue())
 
 		print(f"\n#### Total {name}s Created by {PERIODS[PERIOD]}\n")
 		output_stacked_bar_graph(
@@ -703,7 +717,7 @@ def main():
 			rows.append((
 				f"{i:n}",
 				f"{item['ratings']['count']:n}",
-				f"{item['ratings']['bayesian_average']:n}",
+				f"{item['ratings']['bayesian_average']:.2f}",
 				output_emojis(item),
 				item["name"],
 				", ".join(
@@ -718,7 +732,7 @@ def main():
 
 		output_markdown_table(rows, ("#", "Reviews", "Rating", "", "Name", "Authors", "Compatibility", "URL"))
 
-		print(f"\n#### Top {name}s by Rating (Bayesian average, greater than 10 reviews)\n")
+		print(f"\n#### Top {name}s by Rating (Bayesian average, at least 10 reviews)\n")
 
 		rows = []
 		for i, item in enumerate(
@@ -732,7 +746,7 @@ def main():
 			compat = item["current_version"]["compatibility"][APP]
 			rows.append((
 				f"{i:n}",
-				f"{item['ratings']['bayesian_average']:n}",
+				f"{item['ratings']['bayesian_average']:.2f}",
 				f"{item['ratings']['count']:n}",
 				output_emojis(item),
 				item["name"],
